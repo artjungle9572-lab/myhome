@@ -1,6 +1,7 @@
 import Thumb from './Thumb.jsx'
+import FavButton from './FavButton.jsx'
 
-export default function TourDetail({ tour, related, onBack, onOpen }) {
+export default function TourDetail({ tour, related, onBack, onOpen, isFav, onToggleFav }) {
   return (
     <>
       <button type="button" className="back" onClick={onBack}>목록으로 돌아가기</button>
@@ -11,7 +12,10 @@ export default function TourDetail({ tour, related, onBack, onOpen }) {
             <span className="badge" style={{ background: tour.color }}>{tour.typeName}</span>
             <span>{tour.region}</span>
           </div>
-          <h2 className="detail-title">{tour.title}</h2>
+          <div className="detail-head">
+            <h2 className="detail-title">{tour.title}</h2>
+            <FavButton active={isFav} title={tour.title} onToggle={() => onToggleFav(tour.id)} />
+          </div>
           <p className="detail-text">{tour.overview}</p>
           <dl className="facts">
             <dt>주소</dt>

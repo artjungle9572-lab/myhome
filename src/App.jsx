@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import mockTours from './data/mockTours.json'
 import { REGIONS, TYPES, matchesQuery, normalizeTour } from './data/tourUtils.js'
 import FilterRow from './components/FilterRow.jsx'
@@ -11,6 +11,17 @@ const regionOptions = [{ value: ALL, label: '전체' }, ...REGIONS.map((r) => ({
 const typeOptions = [{ value: ALL, label: '전체' }, ...TYPES.map((t) => ({ value: t.id, label: t.name }))]
 
 // 내일 TourAPI로 바꿀 때는 이 목록만 API 응답(items)으로 교체하면 된다.
+const FAV_KEY = 'myhome-favs'
+
+function loadFavs() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAV_KEY) ?? '[]')
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
+
 const TOURS = mockTours.items.map(normalizeTour)
 
 function App() {
@@ -18,6 +29,19 @@ function App() {
   const [type, setType] = useState(ALL)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [favs, setFavs] = useState(loadFavs)
+  const [onlyFavs, setOnlyFavs] = useState(false)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify(favs))
+    } catch {
+      // 저장이 막힌 환경에서는 이번 방문 동안만 유지한다.
+    }
+  }, [favs])
+
+  const toggleFav = (id) =>
+    setFavs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
 
   const results = useMemo(
     () =>
@@ -25,9 +49,10 @@ function App() {
         (t) =>
           (region === ALL || t.areacode === region) &&
           (type === ALL || t.typeId === type) &&
-          matchesQuery(t, query),
+          matchesQuery(t, query) &&
+          (!onlyFavs || favs.includes(t.id)),
       ),
-    [region, type, query],
+    [region, type, query, onlyFavs, favs],
   )
 
   const selected = TOURS.find((t) => t.id === selectedId)
@@ -38,11 +63,6 @@ function App() {
   const open = (id) => {
     setSelectedId(id)
     window.scrollTo({ top: 0 })
-  }
-  const reset = () => {
-    setRegion(ALL)
-    setType(ALL)
-    setQuery('')
   }
 
   return (
@@ -74,24 +94,42 @@ function App() {
 
       <main className="main">
         {selected ? (
-          <TourDetail tour={selected} related={related} onBack={() => setSelectedId(null)} onOpen={open} />
+          <TourDetail
+            tour={selected}
+            related={related}
+            onBack={() => setSelectedId(null)}
+            onOpen={open}
+            isFav={favs.includes(selected.id)}
+            onToggleFav={toggleFav}
+          />
         ) : (
           <>
             <div className="count-row">
-              <h2>여행지 {results.length}곳</h2>
+              <h2>{onlyFavs ? '찜한 여행지' : '여행지'} {results.length}곳</h2>
+              <button
+                type="button"
+                className="fav-filter"
+                aria-pressed={onlyFavs}
+                onClick={() => setOnlyFavs((v) => !v)}
+              >
+                {onlyFavs ? '♥' : '♡'} 찜한 곳만 보기 ({favs.length})
+              </button>
               <div className="note">샘플 데이터입니다. 실제 공공데이터는 API 연동 후 표시돼요.</div>
             </div>
             {results.length > 0 ? (
               <div className="grid">
                 {results.map((t) => (
-                  <TourCard key={t.id} tour={t} onOpen={open} />
+                  <TourCard key={t.id} tour={t} onOpen={open} isFav={favs.includes(t.id)} onToggleFav={toggleFav} />
                 ))}
               </div>
             ) : (
               <div className="empty">
-                <div className="empty-title">검색 결과가 없어요</div>
-                <div className="empty-text">다른 키워드를 입력하거나, 지역과 분류를 바꿔 보세요.</div>
-                <button type="button" className="reset" onClick={reset}>필터 초기화</button>
+                <div className="empty-title">{onlyFavs ? '찜한 여행지가 없어요' : '검색 결과가 없어요'}</div>
+                <div className="empty-text">
+                  {onlyFavs
+                    ? '카드의 하트를 눌러 마음에 드는 여행지를 찜해 보세요.'
+                    : '다른 키워드를 입력하거나, 지역과 분류를 바꿔 보세요.'}
+                </div>
               </div>
             )}
           </>
